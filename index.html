@@ -7,7 +7,7 @@
 <meta name="description" content="Guided Replicator solo-play assistant for Space Empires 4X">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="stylesheet" href="./styles.css">
-<title>Replicator Command v1.2</title>
+<title>Replicator Command v1.21</title>
 </head>
 <body>
 <header class="topbar">
@@ -176,6 +176,14 @@
 <button id="economyFab" class="economy-fab hidden"><span>◈</span><b>ECONOMY</b><small>End turn</small></button>
 <div id="economyOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="economyTitle">
  <div class="modal"><div class="modal-head"><div><div class="eyebrow">TURN CONTROLLER</div><h2 id="economyTitle">Economic phase</h2></div><button id="closeEconomy" class="quiet">✕</button></div><div id="economyReview"></div><div id="economyActions" class="row-actions"></div></div>
+</div>
+<div id="confirmOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+ <section class="modal confirm-modal">
+  <div class="modal-head"><div><div id="confirmEyebrow" class="eyebrow">CAMPAIGN CONFIRMATION</div><h2 id="confirmTitle">Confirm action</h2></div><span class="confirm-mark" aria-hidden="true">!</span></div>
+  <p id="confirmMessage" class="confirm-message"></p>
+  <pre id="confirmDetails" class="confirm-details hidden"></pre>
+  <div class="row-actions confirm-actions"><button id="confirmAccept" class="primary">Confirm</button><button id="confirmCancel" class="secondary">Cancel</button></div>
+ </section>
 </div>
 <div id="toast" class="toast hidden"></div>
 <footer>FAN-MADE SOLO-PLAY AID · NOT AN OFFICIAL GMT GAMES PRODUCT</footer>

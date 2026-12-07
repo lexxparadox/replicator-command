@@ -147,3 +147,16 @@ main{max-width:760px;padding:13px 12px 100px}
 @media(max-width:390px){.combat-round-bar{gap:5px}.combat-round-bar>div{padding:8px 6px}.combat-round-bar strong{font-size:13px}}
 
 #pendingRPDisplay{display:block;color:var(--accent);font-size:9px;line-height:1.2;margin-top:2px}
+
+/* Reusable in-app confirmation dialog */
+.confirm-modal{width:min(500px,100%);padding:clamp(18px,4vw,26px);border-color:#536b87;animation:confirm-in .16s ease-out}
+.confirm-modal .modal-head{align-items:center;margin-bottom:18px}
+.confirm-modal .modal-head h2{font-size:clamp(21px,5vw,27px)}
+.confirm-mark{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:#25364d;border:1px solid #536b87;color:var(--accent);font-weight:900}
+.confirm-message{margin:0;color:var(--text);font-size:14px;line-height:1.6;white-space:pre-line}
+.confirm-details{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.65 system-ui,sans-serif;color:#d4e2f3;background:#0b1524;border:1px solid var(--line);border-radius:11px;padding:12px 14px;margin:15px 0 0;max-height:32vh;overflow:auto}
+.confirm-actions{justify-content:flex-end;margin:22px 0 0}
+.confirm-actions button{min-width:112px}
+.confirm-actions .danger{background:#7a303b;color:#fff0f0;border:1px solid #b65b68}
+@keyframes confirm-in{from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:420px){.confirm-actions{display:grid;grid-template-columns:1fr 1fr}.confirm-actions button{min-width:0}}

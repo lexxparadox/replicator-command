@@ -23,6 +23,17 @@ function save(){
  }catch(e){console.error("Campaign save failed",e);const status=$("saveStatus");if(status)status.textContent="Save failed — check browser storage";return false;}
 }
 function log(text){logEntries.unshift({turn:game.turn,text,when:new Date().toLocaleTimeString()});save();const el=$("eventLog");if(el)el.innerHTML=logEntries.map(e=>`<div class="fleet-item"><div><b>Turn ${e.turn}</b><small>${escapeHtml(e.text)}</small></div><small>${escapeHtml(e.when||"")}</small></div>`).join("");const count=$("logCount");if(count)count.textContent=String(logEntries.length+diceLog.length)}
+
+function appConfirm({title="Confirm action",eyebrow="CAMPAIGN CONFIRMATION",message="",details="",confirmLabel="Confirm",cancelLabel="Cancel",danger=false}={}){
+ return new Promise(resolve=>{
+  const overlay=$("confirmOverlay"),titleEl=$("confirmTitle"),eyebrowEl=$("confirmEyebrow"),messageEl=$("confirmMessage"),detailsEl=$("confirmDetails"),ok=$("confirmAccept"),cancel=$("confirmCancel");
+  titleEl.textContent=title;eyebrowEl.textContent=eyebrow;messageEl.textContent=message;detailsEl.textContent=details;detailsEl.classList.toggle("hidden",!details);
+  ok.textContent=confirmLabel;cancel.textContent=cancelLabel;ok.classList.toggle("danger",danger);ok.classList.toggle("primary",!danger);overlay.classList.remove("hidden");
+  const finish=value=>{overlay.classList.add("hidden");ok.removeEventListener("click",yes);cancel.removeEventListener("click",no);overlay.removeEventListener("click",outside);document.removeEventListener("keydown",escape);resolve(value)};
+  const yes=()=>finish(true),no=()=>finish(false),outside=e=>{if(e.target===overlay)no()},escape=e=>{if(e.key==="Escape")no()};
+  ok.addEventListener("click",yes);cancel.addEventListener("click",no);overlay.addEventListener("click",outside);document.addEventListener("keydown",escape);cancel.focus();
+ });
+}
 function toast(t){$("toast").textContent=t;$("toast").classList.remove("hidden");setTimeout(()=>$("toast").classList.add("hidden"),2200)}
 $("setupDifficulty").onchange=()=>{$("difficultyDescription").textContent=difficultyText[$("setupDifficulty").value]};
 function startGame(){
@@ -79,7 +90,7 @@ document.querySelectorAll(".view-tab").forEach(b=>b.addEventListener("click",()=
 
 document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>openTab(b.dataset.go));
 
-function completeColonyDepletion(){
+async function completeColonyDepletion(){
  const candidates=CE.depletionCandidates(game.colonyRecords||[]);
  if(!candidates.length){toast("No eligible Replicator Colony is available for depletion.");return true;}
  const list=candidates.map((c,i)=>`${i+1}. ${c.name} (${CE.colonyLabel(c)})`).join("\\n");
@@ -88,17 +99,17 @@ function completeColonyDepletion(){
  const index=Number(answer)-1;
  if(!Number.isInteger(index)||index<0||index>=candidates.length){toast("Invalid Colony selection. Economic Phase cancelled.");return false;}
  const selected=candidates[index];
- if(!confirm("Deplete "+selected.name+"? This removes the Colony and planet from the register, as well as from the physical board."))return false;
+ if(!await appConfirm({title:"Deplete Colony",eyebrow:"ECONOMIC PHASE · RULE 29.3.1R",message:`Remove ${selected.name} from the Colony Register?`,details:"This also represents removing the Colony and planet from the physical board. This action cannot be automatically undone.",confirmLabel:"Deplete Colony",danger:true}))return false;
  const result=CE.deplete(game.colonyRecords,selected.id);
  game.colonyRecords=result.colonies;syncColonyCount();
  log("Colony depletion completed: "+selected.name+" removed under rule 29.3.1R.");
  render();save();
  return true;
 }
-function runEconomy(){
+async function runEconomy(){
  if(game.gameOver){toast(game.gameResult||"This campaign has ended.");return}
  if(game.economicDoneTurn===game.turn){showProcessed();return}
- if(game.turn>=10&&!completeColonyDepletion())return;
+ if(game.turn>=10&&!(await completeColonyDepletion()))return;
  const events=[];let hullProduced=0,explorersCreated=0;let coloniesAtStart=game.colonies;
  // 7.4r first Economic Phase after Home System completion.
  const homeTrigger=game.homeExplored&&!game.explorationTech;
@@ -178,11 +189,12 @@ function showReview(){
  $("economyOverlay").classList.remove("hidden");
 }
 function showProcessed(){pending=pending||{turn:game.turn,events:[{title:"Already processed",body:"This turn's Economic Phase has already been run.",detail:"No additional purchases or dice rolls will be made."}],cpAfter:game.cp};showReview()}
-function advanceTurn(){
+async function advanceTurn(){
  if(!pending||pending.turn!==game.turn||game.economicDoneTurn!==game.turn)return;
  const eligibleGrowth=(game.colonyRecords||[]).some(c=>c.owner==="replicators"&&!c.homeworld&&c.planetPresent&&!c.destroyed&&c.stage!=="full"&&Number(c.formedTurn)<=game.turn);
  if(eligibleGrowth){
-  if(!confirm("End of Economic Phase — Colony growth (29.2.2R)\\n\\nAdvance each eligible Replicator Colony by one growth stage. Blockaded Colonies also grow. Press OK to apply the growth to the Colony Register, or Cancel to remain on this turn."))return;
+  const growthPreview=(game.colonyRecords||[]).filter(c=>c.owner==="replicators"&&!c.homeworld&&c.planetPresent&&!c.destroyed&&c.stage!=="full"&&Number(c.formedTurn)<=game.turn).map(c=>`${c.name}: ${CE.colonyLabel(c)} → ${{start:"1 Colony","1":"3 Colony","3":"Full"}[c.stage]||"next stage"}`).join("\n");
+  if(!await appConfirm({title:"Colony Growth",eyebrow:"END OF ECONOMIC PHASE · RULE 29.2.2R",message:"Advance each eligible Replicator Colony by one growth stage. Blockaded Colonies also grow.",details:growthPreview,confirmLabel:"Apply Growth",cancelLabel:"Not Now"}))return;
   const result=CE.growth(game.colonyRecords,game.turn);
   game.colonyRecords=result.colonies;syncColonyCount();
   if(result.events.length)log("Colony growth applied: "+result.events.map(x=>`${x.name} ${x.from} → ${x.to}`).join("; ")+".");
@@ -663,10 +675,10 @@ function renderGuidedCombat(){
  else if(!b.finished)combatStatus(`<b>Battle in progress · Round ${b.round}</b><p>Use Next firing action to resolve the next unit in Weapon Class / Tactics / defender-priority order.</p>`);
  save();
 }
-function startGuidedBattle(){
+async function startGuidedBattle(){
  try{
   if(currentCombat()&&currentCombat().finished&&!currentCombat().rpRecorded){toast("Record the RP earned from the previous battle before starting another battle.");return;}
-  if(currentCombat()&&!currentCombat().finished&&!confirm("Replace the unfinished guided battle? Its current damage and firing sequence will be lost."))return;
+  if(currentCombat()&&!currentCombat().finished&&!await appConfirm({title:"Replace unfinished battle?",message:"The current damage and firing sequence will be lost.",confirmLabel:"Replace Battle",danger:true}))return;
   const b=RC.createBattle({replicators:$ ("combatRepShips").value,human:$ ("combatHumanShips").value,attacker:$ ("combatAttacker").value,terrain:$ ("combatTerrain").value,noScreening:$ ("combatNoScreening").value==="yes",rp:game.rp,pdImproved:game.pdImprovedFromTurn!==null&&game.pdImprovedFromTurn!==undefined&&game.turn>=game.pdImprovedFromTurn});
   const screen=$ ("combatScreenedHuman").value.split(",").map(x=>x.trim()).filter(Boolean);
   const round=RC.startRound(b,screen);
@@ -785,9 +797,9 @@ function recordBattleResearchPoints(){
  log(`${value} RP from this battle recorded as pending. Per 7.11.1.6R, they will not affect Replicator stats until the next turn.`);
  render();renderGuidedCombat();save();
 }
-function clearGuidedBattle(){
+async function clearGuidedBattle(){
  const b=currentCombat();if(b?.finished&&!b.rpRecorded){toast("Record RP from this battle before clearing it. Enter 0 if no RP was earned.");return;}
- if(!confirm("Clear the current guided battle? The campaign and dice logs will remain."))return;
+ if(!await appConfirm({title:"Clear guided battle?",message:"The current guided battle will be removed. The campaign and dice logs will remain.",confirmLabel:"Clear Battle",danger:true}))return;
  game.combatBattle=null;renderGuidedCombat();save();toast("Battle cleared.");
 }
 $("startCombatBattle").onclick=startGuidedBattle;
