@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<meta name="description" content="Guided Replicator solo-play assistant for Space Empires 4X">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./styles.css">
+<title>Replicator Command v1.2</title>
+</head>
+<body>
+<header class="topbar">
+ <div class="brand"><span class="sigil">R</span><div><div class="eyebrow">SPACE EMPIRES 4X</div><h1>REPLICATOR COMMAND</h1></div></div>
+ <button id="installBtn" class="quiet hidden">Install</button>
+</header>
+<main>
+<section id="startupScreen" class="screen">
+ <div class="intro"><div class="eyebrow">CAMPAIGN CONTROL</div><h2>Replicator<br><em>Command.</em></h2><p>Choose how you want to proceed. Your campaign is saved locally in this browser.</p></div>
+ <div class="panel">
+  <div class="section-head"><div><div class="eyebrow">STARTUP</div><h2>Continue or begin</h2></div><span class="pill">SOLO CAMPAIGN</span></div>
+  <div id="savedCampaignInfo" class="callout"><b>No saved campaign found</b><p>Start a new campaign to begin playing.</p></div>
+  <button id="resumeGame" class="primary full" disabled>Resume saved game</button>
+  <button id="newGame" class="secondary full">Start a new game</button>
+  <p class="muted">Starting a new game replaces the saved campaign on this device. It cannot be undone.</p>
+ </div>
+</section>
+
+<section id="setupScreen" class="screen hidden">
+ <div class="intro"><div class="eyebrow">NEW CAMPAIGN</div><h2>Configure the<br><em>Replicators.</em></h2><p>Set up the Standard Solitaire scenario. The app manages Replicator state while you move the physical pieces.</p></div>
+ <div class="panel">
+  <div class="section-head"><div><div class="eyebrow">SCENARIO</div><h2>Game setup</h2></div><span class="pill">7.13R STANDARD</span></div>
+  <button id="backToStartup" class="quiet small" type="button">← Back to startup</button>
+  <label class="field">Difficulty<select id="setupDifficulty"><option value="normal">Normal</option><option value="easy">Easy</option><option value="hard">Hard</option><option value="impossible">Impossible</option></select></label>
+  <div id="difficultyDescription" class="callout">Normal: no starting adjustments.</div>
+  <label class="field">Replicator Empire Advantage<select id="setupAdvantage"><option value="none">None / not using Empire Advantages</option><option value="fast">Fast Replicators</option><option value="research">Advanced Research Replicators</option><option value="capitol">Replicator Capitol</option></select></label>
+  <label class="field">Starting CP<input value="0 CP" disabled></label>
+  <label class="field">Starting Home System state<select id="setupHomeState"><option value="unexplored">Not fully explored</option><option value="explored">Already fully explored</option></select></label>
+  <label class="field">Optional Replicator Flagship<select id="setupFlagship"><option value="no">Not used</option><option value="yes">Used</option></select></label>
+  <details class="more-info"><summary>Starting forces and setup notes</summary><div class="details-content"><p>Full Homeworld; six Type 0 ships; Point Defense, Scanners and Minesweepers; Move 2 (Move 3 with Fast Replicators). Difficulty adjustments follow section 7.3.1R. Human-player setup remains on the physical board.</p></div></details>
+  <button id="startGame" class="primary full">Start campaign</button>
+ </div>
+</section>
+
+<section id="gameScreen" class="screen hidden">
+ <section class="intro compact">
+  <div><div class="eyebrow">STANDARD · <span id="difficultyLabel">NORMAL</span></div><h2 id="gameTitle">TURN 1</h2><p id="turnSubtitle">Movement Phase <span class="phase-arrow">→</span> Economic Phase</p></div>
+  <div class="status"><span class="pulse"></span><span id="saveStatus">Saved</span></div>
+ </section>
+
+ <div class="stats">
+  <div class="stat"><span>REPLICATOR CP</span><strong id="cpDisplay">0</strong></div>
+  <div class="stat"><span>HULL POINTS</span><strong id="hullDisplay">6</strong></div>
+  <div class="stat"><span>FLEETS</span><strong id="fleetDisplay">0</strong></div>
+  <div class="stat"><span>RESEARCH</span><strong id="rpDisplay">0</strong><small id="pendingRPDisplay"></small></div>
+ </div>
+
+ <nav class="view-tabs" aria-label="Application sections">
+  <button class="view-tab active" data-view="commandView">Command</button>
+  <button class="view-tab" data-view="logsView">Logs <span id="logCount" class="tab-count">0</span></button>
+ </nav>
+
+ <div id="commandView" class="app-view active">
+  <section class="panel dashboard-panel">
+   <div class="section-head"><div><div class="eyebrow">COMMAND DECK</div><h2>What needs doing?</h2></div><span class="pill" id="turnStatus">IN PROGRESS</span></div>
+   <div class="action-grid">
+    <button class="action-card" data-go="movement"><span class="action-icon">↗</span><span><b>Resolve movement</b><small>Ship and Fleet orders</small></span><span class="action-chevron">›</span></button>
+    <button class="action-card" data-go="colonies"><span class="action-icon">◎</span><span><b>Colonies</b><small>Colony register and growth</small></span><span class="action-chevron">›</span></button>
+    <button class="action-card" data-go="battle-setup"><span class="action-icon">⚔</span><span><b>Battle setup</b><small>Resolve Replicator Hull conversion</small></span><span class="action-chevron">›</span></button>
+   </div>
+   <div class="instruction-card hidden" id="dashboardInstruction">
+    <div class="instruction-top"><span class="eyebrow">REPLICATOR INSTRUCTION</span><span class="instruction-status">ACTION REQUIRED</span></div>
+    <h3 id="dashboardInstructionTitle">Fleet movement</h3>
+    <p id="dashboardInstructionText">Follow the instruction below.</p>
+    <ol id="dashboardInstructionSteps"></ol>
+    <details class="why-details"><summary>Why this decision?</summary><p id="dashboardInstructionWhy"></p></details>
+   </div>
+  </section>
+
+  <section class="panel fleet-panel">
+   <div class="section-head"><div><div class="eyebrow">FLEET REGISTER</div><h2>Known fleets <span class="inline-count" id="fleetHeadingCount">0</span></h2></div><button id="addFleet" class="secondary small">＋ Add</button></div>
+   <div id="fleetFormationNotice" class="notice-strip hidden"></div>
+   <div id="fleetList" class="fleet-list"><p class="muted">No Fleets recorded.</p></div>
+   <div class="mission-register"><div class="eyebrow">SPECIAL MISSIONS</div><div id="missionRegister" class="fleet-list"><p class="muted">No special Missions assigned.</p></div></div>
+   <details class="more-info">
+    <summary>Fleet formation check</summary>
+    <div class="details-content fleet-controller">
+     <p class="muted">Check the physical board against the formation conditions.</p>
+     <label class="field">Formation trigger<select id="formationTrigger"><option value="first">First Fleet — Home System fully explored</option><option value="path">Separate explored path to human Home System</option><option value="human">Human ship near a Replicator Colony</option></select></label>
+     <div id="formationQuestions"></div>
+     <button id="checkFormation" class="primary full">Check formation</button>
+     <div id="formationResult" class="result hidden"></div>
+    </div>
+   </details>
+  </section>
+
+  <details class="panel more-info state-panel" open>
+   <summary><span><span class="eyebrow">CAMPAIGN STATE</span><b>Exploration, technology and board updates</b></span></summary>
+   <div class="details-content">
+    <div class="state-summaries">
+     <div class="mini-card"><b>Exploration</b><div id="explorationSummary">Home System not fully explored</div></div>
+     <div class="mini-card"><b>Technology</b><div id="techSummary">Move 2 · Exploration not acquired</div></div>
+    </div>
+    <div class="checklist">
+     <label><input type="checkbox" id="homeExplored"> Home System fully explored</label>
+     <label><input type="checkbox" id="deepExplored"> Deep Space fully explored</label>
+     <label><input type="checkbox" id="mineralsRemain"> Minerals remain</label>
+     <label><input type="checkbox" id="allExplorersLost"> All Exploration ships lost</label>
+     <label><input type="checkbox" id="npaEncountered"> NPA encountered</label>
+     <label><input type="checkbox" id="raidersEncountered"> Raiders encountered</label>
+     <label><input type="checkbox" id="minesEncountered"> Mines encountered</label>
+     <label><input type="checkbox" id="fightersEncountered"> Fighters encountered</label>
+    </div>
+    <div class="row-actions">
+     <button id="recordMineral" class="secondary" type="button">＋ Record Mineral</button>
+    </div>
+   </div>
+  </details>
+
+  <section id="colonies" class="panel section-panel">
+   <div class="section-head"><div><div class="eyebrow">PLANETARY OPERATIONS</div><h2>Colonies</h2></div><span class="pill">29.2R · 29.3R</span></div>
+   <div class="callout"><b>Board-guided colony management</b><p>Record Replicator Colonies here. New Colonies start at Start and the app updates their growth after your confirmation; you manage the physical board and all combat.</p></div>
+   <div class="section-head"><div><h3 class="mission-subhead">Colony register</h3><small class="muted">Full Replicator colonies: <strong id="trackedFullColonies">1</strong></small></div></div>
+   <div id="colonyRegister" class="fleet-list"></div>
+   <details class="more-info"><summary>Add or update a Colony</summary><div class="details-content">
+    <p class="muted">New colonies are Replicator Colonies and always begin on the Start side. Growth is applied automatically at the end of the Economic Phase.</p>
+    <label class="field">Blockaded?<select id="colonyBlockaded"><option value="no">No</option><option value="yes">Yes</option></select></label>
+    <button id="addColonyRecord" class="primary full" type="button">Add Replicator Colony (Start)</button>
+   </div></details>
+  </section>
+
+  <section id="movement" class="panel section-panel">
+   <div class="section-head"><div><div class="eyebrow">MOVEMENT ASSISTANT</div><h2>Resolve movement</h2></div><span class="pill">7.6R–7.9R</span></div>
+   <label class="field">Movement situation<select id="moveMode"><option value="home">Home System exploration</option><option value="fleet">Fleet movement (priorities 1–5)</option><option value="explore">Exploration ship</option><option value="rally">Non-Fleet ships / Hulls joining a Fleet</option><option value="missions">Mission assignment (7.9R)</option></select></label>
+   <div class="movement-order-note"><b>Movement procedure</b><span>1. Exploration ships → 2. Form additional Fleets → 3. Move Fleets → 4. Move non-Fleet ships/Hulls</span><small>The app does not track the three player-order movement rounds.</small></div><div id="moveQuestions" class="question-box"></div>
+   <button id="movementDecision" class="primary full">Generate movement order</button>
+   <div id="movementResult" class="result instruction-card hidden"></div>
+  </section>
+
+  <section id="battle-setup" class="panel section-panel">
+   <div class="section-head"><div><div class="eyebrow">BATTLE SETUP</div><h2>Resolve Hull conversion</h2></div><span class="pill">7.11.1R</span></div>
+   <div class="callout"><b>Player-managed combat</b><p>Resolve the physical battle yourself. Use this setup only to determine which Replicator Hulls convert into specialist ships before combat. The app records the required die rolls.</p></div>
+   <div class="grid two">
+    <label class="field">Unrevealed Hull Points in battle<input id="battleHulls" type="number" min="0" value="0"></label>
+    <label class="field">Hull Points in the Replicator Fleet (faceup ships + unrevealed Hulls)<input id="battleRepHull" type="number" min="0" value="0"></label>
+    <label class="field">Human combat ships in battle<input id="battleHumanShips" type="number" min="0" value="0"></label>
+    <label class="field">Human Hull Points in battle<input id="battleHumanHull" type="number" min="0" value="0"></label>
+    <label class="field">Human Base present?<select id="battleHumanBase"><option value="no">No</option><option value="yes">Yes (+6 human Hull Points)</option></select></label>
+    <label class="field">Human Fighters in battle<input id="battleFighters" type="number" min="0" value="0"></label>
+    <label class="field">Human Fighters anywhere on board<input id="battleFightersBoard" type="number" min="0" value="0"></label>
+    <label class="field">Human Mines in battle<input id="battleMines" type="number" min="0" value="0"></label>
+    <label class="field">Human Mines anywhere on board<input id="battleMinesBoard" type="number" min="0" value="0"></label>
+    <label class="field">Human Raiders in battle or close enough to trigger the Raider rule?<select id="battleRaiders"><option value="no">No</option><option value="yes">Yes</option></select></label>
+    <label class="field">Lone Scout, Destroyer or Transport in battle?<select id="battleLoneShip"><option value="no">No</option><option value="yes">Yes</option></select></label>
+    <label class="field">Unescorted Replicator Miner, Colony Ship or MS Pipeline present?<select id="battleNonCombat"><option value="no">No</option><option value="yes">Yes</option></select></label>
+    <label class="field">Scan ships already present<input id="battleExistingScan" type="number" min="0" value="0"></label>
+    <label class="field">Minesweepers already present<input id="battleExistingSW" type="number" min="0" value="0"></label>
+    <label class="field">Minesweepers needed to clear half the Mines<input id="battleHalfSW" type="number" min="0" value="0"></label>
+    <label class="field">Minesweepers needed to clear all Mines<input id="battleAllSW" type="number" min="0" value="0"></label>
+    <label class="field">Point Defence ships already present<input id="battleExistingPD" type="number" min="0" value="0"></label>
+   </div>
+   <div class="row-actions">
+    <button id="combatDecision" class="primary full">Resolve Hull conversion</button>
+   </div>
+   <div id="combatResult" class="result instruction-card hidden"></div>
+  </section>
+ </div>
+
+ <section id="logsView" class="app-view hidden">
+  <div class="panel"><div class="section-head"><div><div class="eyebrow">CAMPAIGN HISTORY</div><h2>Event log</h2></div></div><div id="eventLog" class="fleet-list"><p class="muted">No events recorded yet.</p></div></div>
+  <div class="panel"><div class="section-head"><div><div class="eyebrow">RANDOMNESS AUDIT</div><h2>Dice-roll history</h2></div><button id="exportDiceLog" class="secondary small">Export CSV</button></div><div id="diceLog" class="dice-log"><p class="muted">No dice have been rolled.</p></div></div>
+ </section>
+</section>
+</main>
+
+<button id="economyFab" class="economy-fab hidden"><span>◈</span><b>ECONOMY</b><small>End turn</small></button>
+<div id="economyOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="economyTitle">
+ <div class="modal"><div class="modal-head"><div><div class="eyebrow">TURN CONTROLLER</div><h2 id="economyTitle">Economic phase</h2></div><button id="closeEconomy" class="quiet">✕</button></div><div id="economyReview"></div><div id="economyActions" class="row-actions"></div></div>
+</div>
+<div id="toast" class="toast hidden"></div>
+<footer>FAN-MADE SOLO-PLAY AID · NOT AN OFFICIAL GMT GAMES PRODUCT</footer>
+<div hidden aria-hidden="true" id="legacyCompatibility"><textarea id="attackTargets"></textarea>
+<select id="attackShipType"></select>
+<button id="attackDecision" type="button"></button>
+<div id="attackResult"></div>
+<input id="retreatRepHull" type="hidden" value="">
+<input id="retreatHumanHull" type="hidden" value="">
+<select id="retreatHumanBase"></select>
+<input id="flagshipDamage" type="hidden" value="">
+<input id="screenHumanShips" type="hidden" value="">
+<input id="screenRepShips" type="hidden" value="">
+<button id="retreatDecision" type="button"></button>
+<div id="retreatResult"></div>
+<select id="combatTerrain"></select>
+<select id="combatAttacker"></select>
+<select id="combatNoScreening"></select>
+<textarea id="combatRepShips"></textarea>
+<textarea id="combatHumanShips"></textarea>
+<input id="combatScreenedHuman" type="hidden" value="">
+<button id="startCombatBattle" type="button"></button>
+<button id="clearCombatBattle" type="button"></button>
+<div id="combatEngineStatus"></div>
+<div id="combatEngineActive"></div>
+<div id="combatCurrentAction"></div>
+<div id="combatRoundNumber"></div>
+<div id="combatFleetBonus"></div>
+<div id="combatUnitsRemaining"></div>
+<div id="humanActionText"></div>
+<div id="humanToHitPreview"></div>
+<div id="screenedActionText"></div>
+<div id="replicatorRetreatText"></div>
+<button id="nextCombatAction" type="button"></button>
+<button id="nextCombatRound" type="button"></button>
+<div id="screenedActionPanel"></div>
+<select id="screenedRetreatLegal"></select>
+<button id="recordScreenedRetreat" type="button"></button>
+<button id="keepScreened" type="button"></button>
+<div id="replicatorRetreatPanel"></div>
+<select id="replicatorRetreatLegal"></select>
+<button id="recordReplicatorRetreat" type="button"></button>
+<button id="replicatorStayFire" type="button"></button>
+<div id="humanActionPanel"></div>
+<select id="humanAttackTarget"></select>
+<input id="humanAttackRoll" type="hidden" value="">
+<button id="recordHumanAttack" type="button"></button>
+<button id="skipHumanFire" type="button"></button>
+<select id="humanRetreatChoice"></select>
+<select id="humanRetreatLegal"></select>
+<button id="recordHumanRetreat" type="button"></button>
+<div id="combatUnitLedger"></div>
+<div id="combatRPPanel"></div>
+<input id="combatRPToAdd" type="hidden" value="">
+<button id="recordBattleRP" type="button"></button>
+<div id="combatRPPendingNotice"></div>
+
+<select id="bombardTarget"></select>
+<select id="bombardSpaceResolved"></select>
+<select id="bombardPhaseConfirmed"></select>
+<select id="bombardAttacker"></select>
+<select id="bombardTerrain"></select>
+<textarea id="bombardShips"></textarea>
+<input id="bombardRolls" type="hidden" value="">
+<select id="bombardTitan"></select>
+<button id="resolveBombardment" type="button"></button>
+<div id="bombardResult"></div>
+<div id="bombardColonizePanel"></div>
+<input id="bombardHullPoints" type="hidden" value="">
+<input id="bombardSingleShips" type="hidden" value="">
+<button id="colonizeBombardedPlanet" type="button"></button>
+<input id="colonizePlanetName" type="hidden" value="">
+<input id="colonizeHullPoints" type="hidden" value="">
+<input id="colonizeSingleShips" type="hidden" value="">
+<select id="colonizeReason"></select>
+<button id="colonizePlanet" type="button"></button>
+<div id="colonizeResult"></div></div>
+<script src="./combat-engine.js"></script>
+<script src="./colony-engine.js"></script>
+<script src="./app.js"></script>
+
+
+</body>
+</html>
