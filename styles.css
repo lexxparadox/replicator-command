@@ -175,3 +175,14 @@ main{max-width:760px;padding:13px 12px 100px}
 .guide-order{display:grid;gap:8px}.guide-order li{padding:9px;background:#0d1726;border-radius:8px}
 @media(max-width:650px){.stats{grid-template-columns:repeat(2,1fr)}.stat-step button{min-width:40px}.roster-grid{grid-template-columns:1fr 1fr}.action-grid{grid-template-columns:1fr 1fr}.action-card{padding:12px;grid-template-columns:25px 1fr}.action-card small{display:block}.action-chevron{display:none}.stat{padding:12px}.stat span{min-height:0}.grid.two{grid-template-columns:1fr 1fr}}
 [hidden]{display:none!important}.stat-step button:disabled,.primary:disabled,.secondary:disabled{opacity:.5;cursor:not-allowed}
+
+/* Current movement allowance: a single hex strip, not a board example. */
+.movement-tech-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.movement-tech-heading b{font-size:14px}
+.movement-tech-level{color:var(--accent);font-size:12px;font-weight:800;letter-spacing:.06em}
+.movement-tech-guide svg{display:block;width:100%;max-width:460px;height:auto;margin:0 0 8px}
+.movement-tech-legend{display:flex;justify-content:space-between;gap:8px;margin-top:6px}
+.movement-tech-legend>span{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);line-height:1.3}
+.movement-tech-legend i{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.movement-tech-legend b{color:var(--text);font-size:13px}
+.movement-tech-guide p{margin-top:10px}

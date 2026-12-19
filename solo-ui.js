@@ -1,4 +1,4 @@
-/* v1.31 command UI. Campaign state remains compatible with local saves. */
+/* v1.32 command UI. Campaign state remains compatible with local saves. */
 const SR=window.SoloRules;
 const countValue=id=>SR.int($(id)?.value);
 const toggle=(id,label,on=false)=>`<button type="button" class="toggle" id="${id}" aria-pressed="${on}">${escapeHtml(label)}</button>`;
@@ -28,6 +28,7 @@ render=function(){if(!game)return;SR.init(game);baseRender();
  $("researchProgress").textContent=`Special RP ${game.specialRP}/3 · Purchased RP ${game.rpPurchases}/5 · Mines swept ${game.minesSwept}/3 · Fighters destroyed by PD ${game.pdFightersKilled}/3`;
  $("activateResearch").disabled=!game.pendingRP&&!game.newEncounterHistory&&!game.pendingSweeps&&!game.pendingPD;
  renderBattleState();
+ renderMovementDiagram();
  document.querySelectorAll(".checklist input[type=checkbox]").forEach(i=>{if(i.nextElementSibling?.classList.contains("toggle"))i.nextElementSibling.setAttribute("aria-pressed",String(i.checked));});
  // Complete missions without altering unrelated campaign totals.
  const ms=$("missionRegister");if(game.missions?.length){ms.querySelectorAll(".fleet-item").forEach((el,i)=>{const m=game.missions[i];if(m.status==="Assigned"){const b=document.createElement("button");b.className="secondary small";b.textContent="Complete";b.onclick=()=>{m.status="Completed";log("Mission completed: "+m.title);refresh();};el.append(b);}});}
@@ -131,12 +132,26 @@ function renderBattleGuide(){
  <h3>Terrain & special modifiers</h3><p>Asteroids: ignore Attack technology, class E; Nebula: ignore Defense and Cloaking technology, class E. Hull-1 Replicator ships against Titans gain +1 attack, may receive Fleet Size Bonus, and hit on natural 1. Improved Gunnery: Type V +1 attack, tactics +1 after 4 active RP, Flagship/Type XIII/XV Second Salvo.</p>
  <h3>Current ship values · ${game.rp} active RP</h3>${showFleet(Object.fromEntries(SR.TYPES.filter(t=>t.rp===undefined||t.rp<=game.rp).map(t=>[t.name,1])))}<p class="muted">Sources: MRB chapters 5, 16–18, 29; MSB 7.11; original GMT Replicator Production Sheet (2018).</p>`;
 }
-function hexDiagram(){
- const points=(x,y)=>Array.from({length:6},(_,i)=>{const a=Math.PI/180*(60*i-30);return (x+24*Math.cos(a)).toFixed(1)+","+(y+24*Math.sin(a)).toFixed(1)}).join(" ");
- const nodes=[{x:55,y:93,t:"2 DD",c:"#82485b"},{x:97,y:93,t:"3 DD",c:"#82485b"},{x:76,y:129,t:"",c:"#263a53"},{x:118,y:129,t:"",c:"#263a53"},{x:34,y:129,t:"",c:"#263a53"},{x:55,y:165,t:"REP",c:"#536c42"},{x:97,y:165,t:"SAFE",c:"#314a37"},{x:139,y:165,t:"",c:"#263a53"},{x:76,y:201,t:"HOME",c:"#263a53"}];
- return `<div class="diagram"><svg viewBox="0 0 320 230" role="img" aria-label="Original schematic of the Replicator self-preservation example: three hulls face two and three destroyers"><defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#b6f36a"/></marker></defs>${nodes.map(n=>`<polygon points="${points(n.x,n.y)}" fill="${n.c}" stroke="#8093a8"/><text x="${n.x}" y="${n.y+4}" text-anchor="middle" fill="#edf3fb" font-size="10">${n.t}</text>`).join("")}<path d="M50 144 L41 123 L50 111" stroke="#b6f36a" stroke-width="3" fill="none" marker-end="url(#arrow)"/><path d="M78 166 L92 166" stroke="#b6f36a" stroke-width="3" fill="none" marker-end="url(#arrow)"/><g fill="#edf3fb" font-size="11"><text x="166" y="73">3 Replicator Hulls</text><text x="166" y="91">2 DD: inferior — attack</text><text x="166" y="108">3 DD: equal</text><text x="166" y="125">Combined 5: superior</text><text x="166" y="154">If unable to attack,</text><text x="166" y="171">avoid combined range.</text><text x="166" y="188">Retreat if necessary.</text></g></svg><p>Movement example · MSB 7.8.4. This is a schematic; verify legal movement and combined enemy reach on your board.</p></div>`;
+function renderMovementDiagram(){
+ const el=$("hexGuide");
+ if(!game){el.innerHTML="";return;}
+ const level=game.moveTech, allowance=SR.movementAllowance(level);
+ if(!allowance){el.innerHTML='<div class="diagram"><p>Movement technology is unavailable. Check your saved campaign.</p></div>';return;}
+ const colors=["#83b8ea","#b59bff","#c4f078"];
+ const cells=allowance.flatMap((n,i)=>Array(n).fill(i));
+ const step=38;
+ const points=(x,y)=>Array.from({length:6},(_,i)=>{const a=Math.PI/180*(60*i-90);return (x+21*Math.cos(a)).toFixed(1)+","+(y+21*Math.sin(a)).toFixed(1)}).join(" ");
+ const label=allowance.map((n,i)=>`Turn ${i+1}: ${n} ${n===1?"hex":"hexes"}`).join("; ");
+ el.innerHTML=`<div class="diagram movement-tech-guide">
+  <div class="movement-tech-heading"><b>Movement technology</b><span class="movement-tech-level">LEVEL ${level}</span></div>
+  <svg viewBox="0 0 342 46" role="img" aria-label="Move ${level}. ${label}. Each numbered hex represents one hex of movement.">
+   ${cells.map((turn,i)=>{const x=19+i*step;return `<polygon points="${points(x,23)}" fill="${colors[turn]}" stroke="#0d1726" stroke-width="1"/><text x="${x}" y="23" dominant-baseline="central" text-anchor="middle" fill="#0b1220" font-size="17" font-weight="800">${turn+1}</text>`}).join("")}
+  </svg>
+  <div class="movement-tech-legend">${allowance.map((n,i)=>`<span><i style="background:${colors[i]}"></i><span>${["1st","2nd","3rd"][i]} turn<br><b>${n} ${n===1?"hex":"hexes"}</b></span></span>`).join("")}</div>
+  <p>Maximum movement per player turn · terrain and exploration restrictions still apply.</p>
+ </div>`;
 }
-$("hexGuide").innerHTML=hexDiagram();
+renderMovementDiagram();
 const moveOld=movementDecision;
 // Keep board fields but progressively show the first applicable priorities.
 const mq=$("moveQuestions");mq.addEventListener("change",()=>{if($("moveMode").value!=="fleet")return;const phase=["fleetP1","fleetP2","fleetP3","fleetNpa","fleetP5Targets"];let hit=false;for(const id of phase){const x=$(id);if(!x)continue;const parent=x.closest(".field");parent.hidden=hit;if(!hit&&x.value==="yes")hit=true;}});

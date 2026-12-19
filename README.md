@@ -1,4 +1,4 @@
-# Replicator Command v1.31 — playtest candidate
+# Replicator Command v1.32 — playtest candidate
 
 A mobile-first, physical-board companion for the solo Replicator faction in Space Empires 4X. This is a fan-maintained assistant, not the board game itself. It retains the existing navy/green palette and local campaign storage.
 
@@ -19,3 +19,6 @@ Authoritative supplied references: Master Rule Book v1.3 (October 2021) and Mast
 `node test-all.js` runs the regression suite. `node test-browser.js` is an optional browser integration test requiring Playwright and Chromium; use CHROME_PATH to point to an installed executable. The execution environment's Chromium binary is unavailable, so this browser test was not completed. This is not a fully certified mobile release.
 
 The app does not manage the physical map, individual combat rolls, ship movement, or hidden information. It is a decision and bookkeeping companion.
+
+## v1.32 update
+The Movement Assistant shows only the current Move technology, with a colour-coded hex strip and exact movement allowance for each of the three player turns. It updates when the campaign renders, including after a technology increase or save restoration. No player-turn tracking is added.

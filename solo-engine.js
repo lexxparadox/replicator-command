@@ -99,6 +99,12 @@ function conversion(i,die){
  return {roster,rolls,unmet,reason:null};
 }
 function hullSum(roster){return Object.entries(roster).reduce((n,[name,count])=>n+(TYPES.find(t=>t.name===name)?.hull||0)*int(count),0);}
-const api={TYPES,SHIP_GROUPS,ADVANCED_GROUPS,TECH_ROWS,encounterKeys,migrateResearch,init,gain,special,activate,shipStats,conversion,hullSum,int};
+// MRB 4.1 and 9.1: movement allowance for each of the three player turns.
+function movementAllowance(level){
+ const table=[[1,1,1],[1,1,2],[1,2,2],[2,2,2],[2,2,3],[2,3,3],[3,3,3]];
+ if(!Number.isInteger(level)||level<1||level>7)return null;
+ return table[level-1].slice();
+}
+const api={movementAllowance,TYPES,SHIP_GROUPS,ADVANCED_GROUPS,TECH_ROWS,encounterKeys,migrateResearch,init,gain,special,activate,shipStats,conversion,hullSum,int};
 if(typeof module!=="undefined")module.exports=api;else root.SoloRules=api;
 })(typeof window!=="undefined"?window:globalThis);
