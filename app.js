@@ -22,7 +22,7 @@ function save(){
   return true;
  }catch(e){console.error("Campaign save failed",e);const status=$("saveStatus");if(status)status.textContent="Save failed — check browser storage";return false;}
 }
-function log(text){logEntries.unshift({turn:game.turn,text,when:new Date().toLocaleTimeString()});save();const el=$("eventLog");if(el)el.innerHTML=logEntries.map(e=>`<div class="fleet-item"><div><b>Turn ${e.turn}</b><small>${escapeHtml(e.text)}</small></div><small>${escapeHtml(e.when||"")}</small></div>`).join("");const count=$("logCount");if(count)count.textContent=String(logEntries.length+diceLog.length)}
+function log(text){logEntries.unshift({turn:game.turn,text,when:new Date().toLocaleTimeString()});save();const el=$("eventLog");if(el)el.innerHTML=logEntries.map(e=>`<div class="fleet-item"><div><b>Round ${e.turn}</b><small>${escapeHtml(e.text)}</small></div><small>${escapeHtml(e.when||"")}</small></div>`).join("");const count=$("logCount");if(count)count.textContent=String(logEntries.length+diceLog.length)}
 
 function appConfirm({title="Confirm action",eyebrow="CAMPAIGN CONFIRMATION",message="",details="",confirmLabel="Confirm",cancelLabel="Cancel",danger=false}={}){
  return new Promise(resolve=>{
@@ -40,16 +40,16 @@ function startGame(){
  const d=$("setupDifficulty").value,adv=$("setupAdvantage").value;
  const startingColonies=1; // Replicators begin with their Homeworld only.
  const bonus=d==="hard"?{hulls:2,rp:1}:d==="impossible"?{hulls:3,rp:2}:{hulls:0,rp:0};
- game={turn:1,cp:0,hulls:6+bonus.hulls,rp:bonus.rp,pendingRP:0,gameOver:false,gameResult:null,colonyRecords:CE.normalize(null,startingColonies),lastBombardment:null,bombardmentHistory:[],nearestRepColonyId:null,pdFightersKilled:0,pdImprovedFromTurn:null,combatBattle:null,moveTech:adv==="fast"?3:2,colonies:startingColonies,difficulty:d,advantage:adv,flagship:$("setupFlagship").value==="yes",homeExplored:$("setupHomeState").value==="explored",deepExplored:false,mineralsRemain:true,explorationTech:false,explorationShips:0,allExplorersLost:false,npaEncountered:false,raidersEncountered:false,minesEncountered:false,fightersEncountered:false,fleets:[],missions:[],firstFleetFormed:false,economicDoneTurn:0,pendingFleet:false,notes:[]};
+ game={turn:1,cp:adv==="capitol"?10:0,hulls:6+bonus.hulls,rp:bonus.rp+(adv==="research"?1:0),mapSize:$("setupMap").value,alienCards:$("setupAlien").value==="yes",initiative:$("setupInitiative").value,pendingRP:0,gameOver:false,gameResult:null,colonyRecords:CE.normalize(null,startingColonies),lastBombardment:null,bombardmentHistory:[],nearestRepColonyId:null,pdFightersKilled:0,pdImprovedFromTurn:null,combatBattle:null,moveTech:adv==="fast"?3:2,colonies:startingColonies,difficulty:d,advantage:adv,flagship:$("setupFlagship").value==="yes",homeExplored:$("setupHomeState").value==="explored",deepExplored:false,mineralsRemain:true,explorationTech:false,explorationShips:0,allExplorersLost:false,npaEncountered:false,raidersEncountered:false,minesEncountered:false,fightersEncountered:false,fleets:[],missions:[],firstFleetFormed:false,economicDoneTurn:0,pendingFleet:false,notes:[]};
  logEntries=[];diceLog=[];if(game.homeExplored){game.pendingFleet=true;game.notes.push("Home System marked fully explored at setup. First Fleet formation is due at the start of the Fleet movement procedure.");}
  $("setupScreen").classList.add("hidden");$("gameScreen").classList.remove("hidden");$("economyFab").classList.remove("hidden");renderMovementQuestions();render();renderDiceLog();$("logCount").textContent="0";if(typeof renderGuidedCombat==="function")renderGuidedCombat();save();
- log("Campaign started. Difficulty: "+d.toUpperCase()+". Replicator starting Hull Points: "+game.hulls+"; free RPs: "+game.rp+". Starting CP: 0 (no initial CP is specified in the Replicator starting-force list).");
+ log("Campaign started. Difficulty: "+d.toUpperCase()+". Replicator starting Hull Points: "+game.hulls+"; free RPs: "+game.rp+". Starting CP: "+game.cp+".");
 }
 $("startGame").onclick=startGame;
 function render(){
  if(!game)return;
- $("gameTitle").textContent=game.gameOver?(game.gameResult||"GAME OVER").toUpperCase():"TURN "+game.turn;$("difficultyLabel").textContent=game.difficulty.toUpperCase();
- $("cpDisplay").textContent=game.cp;$("hullDisplay").textContent=game.hulls;$("fleetDisplay").textContent=game.fleets.length;$("fleetHeadingCount").textContent=game.fleets.length;$("rpDisplay").textContent=game.rp;if($("pendingRPDisplay"))$("pendingRPDisplay").textContent=Number(game.pendingRP)>0?`+${game.pendingRP} next turn`:"";
+ $("gameTitle").textContent=game.gameOver?(game.gameResult||"GAME OVER").toUpperCase():"ROUND "+game.turn;$("difficultyLabel").textContent=game.difficulty.toUpperCase();
+ $("cpDisplay").textContent=game.cp;$("hullDisplay").textContent=game.hulls;$("fleetDisplay").textContent=game.fleets.length;$("fleetHeadingCount").textContent=game.fleets.length;$("rpDisplay").textContent=game.rp;if($("pendingRPDisplay"))$("pendingRPDisplay").textContent=Number(game.pendingRP)>0?`+${game.pendingRP} next player turn`:"";
  $("homeExplored").checked=game.homeExplored;$("deepExplored").checked=game.deepExplored;$("mineralsRemain").checked=game.mineralsRemain;$("allExplorersLost").checked=game.allExplorersLost;
  $("npaEncountered").checked=game.npaEncountered;$("raidersEncountered").checked=game.raidersEncountered;$("minesEncountered").checked=game.minesEncountered;$("fightersEncountered").checked=game.fightersEncountered;
   renderColonyOperations();
@@ -58,15 +58,15 @@ function render(){
  $("fleetFormationNotice").classList.toggle("hidden",!(game.homeExplored&&!game.firstFleetFormed));
  $("fleetFormationNotice").innerHTML="<b>First Fleet formation due.</b><p>The Home System is fully explored. Follow 7.7.2R and place the first Fleet marker in the area specified by the rule, then record it here.</p>";
  $("fleetList").innerHTML=game.fleets.length?game.fleets.map(f=>`<div class="fleet-item"><div><b>${escapeHtml(f.name)}</b><small>${escapeHtml(f.trigger)} · ${escapeHtml(f.mission||"Mission not assigned")}</small></div><button class="quiet small" data-delete-fleet="${f.id}">Remove</button></div>`).join(""):'<p class="muted">No Fleets recorded. A group of ships is not a Fleet until a Fleet marker is placed under the rules.</p>';
- const missionList=$("missionRegister");if(missionList)missionList.innerHTML=(game.missions||[]).length?game.missions.map(m=>`<div class="fleet-item"><div><b>${escapeHtml(m.title)}</b><small>${escapeHtml(m.ship||"Assigned ship")} · ${escapeHtml(m.target||"Target not specified")} · Turn ${m.turn}</small></div><span class="pill">${escapeHtml(m.status||"Assigned")}</span></div>`).join(""):'<p class="muted">No special Missions assigned.</p>';
- document.querySelectorAll("[data-delete-fleet]").forEach(b=>b.onclick=()=>{const removed=game.fleets.find(f=>f.id===b.dataset.deleteFleet);game.fleets=game.fleets.filter(f=>f.id!==b.dataset.deleteFleet);if(removed&&removed.type==="first")game.firstFleetFormed=false;render();log((removed?.name||"Fleet")+" removed from the register.");save()});
- if($("eventLog"))$("eventLog").innerHTML=logEntries.slice(0,8).map(e=>`<div class="fleet-item"><div><b>Turn ${e.turn}</b><small>${escapeHtml(e.text)}</small></div><small>${escapeHtml(e.when||"")}</small></div>`).join("")||"<p class=muted>No events recorded yet.</p>";
+ const missionList=$("missionRegister");if(missionList)missionList.innerHTML=(game.missions||[]).length?game.missions.map(m=>`<div class="fleet-item"><div><b>${escapeHtml(m.title)}</b><small>${escapeHtml(m.ship||"Assigned ship")} · ${escapeHtml(m.target||"Target not specified")} · Round ${m.turn}</small></div><span class="pill">${escapeHtml(m.status||"Assigned")}</span></div>`).join(""):'<p class="muted">No special Missions assigned.</p>';
+ document.querySelectorAll("[data-delete-fleet]").forEach(b=>b.onclick=()=>{const removed=game.fleets.find(f=>f.id===b.dataset.deleteFleet);game.fleets=game.fleets.filter(f=>f.id!==b.dataset.deleteFleet);render();log((removed?.name||"Fleet")+" removed from the register.");save()});
+ if($("eventLog"))$("eventLog").innerHTML=logEntries.slice(0,8).map(e=>`<div class="fleet-item"><div><b>Round ${e.turn}</b><small>${escapeHtml(e.text)}</small></div><small>${escapeHtml(e.when||"")}</small></div>`).join("")||"<p class=muted>No events recorded yet.</p>";
  $("turnStatus").textContent=game.economicDoneTurn===game.turn?"ECONOMY PROCESSED":"IN PROGRESS";
  $("logCount").textContent=String(logEntries.length+diceLog.length);
 }
 function renderDiceLog(){
  const el=$("diceLog");if(!el)return;
- el.innerHTML=diceLog.length?diceLog.slice().reverse().map(d=>`<div class="dice-entry"><div><b>Turn ${d.turn??"—"} · 1d${d.sides}</b><small>${escapeHtml(d.purpose)}</small><small>${escapeHtml(new Date(d.rolledAt).toLocaleString())}</small></div><strong>${d.result}</strong></div>`).join(""):'<p class="muted">No dice have been rolled.</p>';
+ el.innerHTML=diceLog.length?diceLog.slice().reverse().map(d=>`<div class="dice-entry"><div><b>Round ${d.turn??"—"} · 1d${d.sides}</b><small>${escapeHtml(d.purpose)}</small><small>${escapeHtml(new Date(d.rolledAt).toLocaleString())}</small></div><strong>${d.result}</strong></div>`).join(""):'<p class="muted">No dice have been rolled.</p>';
 }
 function exportDiceLog(){
  if(!diceLog.length){toast("There are no dice rolls to export.");return;}
@@ -84,7 +84,7 @@ function openTab(name){document.querySelectorAll(".section-panel").forEach(x=>x.
 function switchView(name){
  document.querySelectorAll(".app-view").forEach(v=>{v.classList.toggle("active",v.id===name);v.classList.toggle("hidden",v.id!==name)});
  document.querySelectorAll(".view-tab").forEach(b=>b.classList.toggle("active",b.dataset.view===name));
- if(name==="logsView"){renderDiceLog();const el=$("eventLog");if(el)el.innerHTML=logEntries.map(e=>`<div class="fleet-item"><div><b>Turn ${e.turn}</b><small>${escapeHtml(e.text)}</small></div><small>${escapeHtml(e.when||"")}</small></div>`).join("")||"<p class=muted>No events recorded yet.</p>";}
+ if(name==="logsView"){renderDiceLog();const el=$("eventLog");if(el)el.innerHTML=logEntries.map(e=>`<div class="fleet-item"><div><b>Round ${e.turn}</b><small>${escapeHtml(e.text)}</small></div><small>${escapeHtml(e.when||"")}</small></div>`).join("")||"<p class=muted>No events recorded yet.</p>";}
 }
 document.querySelectorAll(".view-tab").forEach(b=>b.addEventListener("click",()=>switchView(b.dataset.view)));
 
@@ -93,12 +93,8 @@ document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>openTab(b.datase
 async function completeColonyDepletion(){
  const candidates=CE.depletionCandidates(game.colonyRecords||[]);
  if(!candidates.length){toast("No eligible Replicator Colony is available for depletion.");return true;}
- const list=candidates.map((c,i)=>`${i+1}. ${c.name} (${CE.colonyLabel(c)})`).join("\\n");
- const answer=prompt("Economic Phase "+game.turn+" — Colony depletion (29.3.1R)\\n\\nChoose the closest eligible Colony on the physical board. Full Colonies take priority; if none exist, choose the closest Colony regardless of stage. The Homeworld is excluded.\\n\\n"+list+"\\n\\nEnter the number of the Colony to deplete, or Cancel to stop.");
- if(answer===null)return false;
- const index=Number(answer)-1;
- if(!Number.isInteger(index)||index<0||index>=candidates.length){toast("Invalid Colony selection. Economic Phase cancelled.");return false;}
- const selected=candidates[index];
+ const selected=await chooseDepletion(candidates);
+ if(!selected)return false;
  if(!await appConfirm({title:"Deplete Colony",eyebrow:"ECONOMIC PHASE · RULE 29.3.1R",message:`Remove ${selected.name} from the Colony Register?`,details:"This also represents removing the Colony and planet from the physical board. This action cannot be automatically undone.",confirmLabel:"Deplete Colony",danger:true}))return false;
  const result=CE.deplete(game.colonyRecords,selected.id);
  game.colonyRecords=result.colonies;syncColonyCount();
@@ -109,7 +105,7 @@ async function completeColonyDepletion(){
 async function runEconomy(){
  if(game.gameOver){toast(game.gameResult||"This campaign has ended.");return}
  if(game.economicDoneTurn===game.turn){showProcessed();return}
- if(game.turn>=10&&!(await completeColonyDepletion()))return;
+ if(game.turn>=(game.advantage==="green"?13:10)&&!(await completeColonyDepletion()))return;SoloRules.activate(game);
  const events=[];let hullProduced=0,explorersCreated=0;let coloniesAtStart=game.colonies;
  // 7.4r first Economic Phase after Home System completion.
  const homeTrigger=game.homeExplored&&!game.explorationTech;
@@ -119,10 +115,9 @@ async function runEconomy(){
   hullProduced=Math.max(0,game.colonies-coloniesUsed);
   events.push({title:"Home System exploration completed",body:"Receive Exploration technology at no cost and create three Exploration ships. Place one at each of the three Full Colonies closest to unexplored Deep Space.",detail:"3 Exploration ships created. Full Replicator Colonies recorded: "+game.colonies+". Place one ship at each of the three qualifying Full Colonies; if fewer than three exist, resolve the placement using the physical board and rules. "+hullProduced+" Hull(s) produced by other colonies."});
  }else if(game.deepExplored&&game.explorationShips>0){
-  const converted=game.explorationShips;game.hulls+=converted*2;game.explorationShips=0;
-  events.push({title:"Deep Space fully explored",body:"Move all Exploration ships to the nearest Replicator Colony and convert each to 2 Hulls.",detail:converted+" Exploration ship(s) converted into "+(converted*2)+" Hull Points."});
   hullProduced=game.colonies;
- }else if(game.allExplorersLost&&!game.deepExplored&&game.explorationTech){
+  events.push({title:"Return exploration ships",body:"Move to the nearest Replicator Colony; record each conversion only upon arrival.",detail:"Each returned explorer becomes 2 ordinary Hulls."});
+ }else if(game.explorationShips===0&&!game.deepExplored&&game.explorationTech){
   game.explorationShips=1;game.allExplorersLost=false;
   hullProduced=Math.max(0,game.colonies-1);
   events.push({title:"Replace eliminated Exploration ships",body:"Create one Exploration ship at the Full Replicator Colony closest to unexplored Deep Space instead of the Hull that Colony would normally produce.",detail:"1 Exploration ship created; "+hullProduced+" Hull(s) produced by other colonies."});
@@ -130,11 +125,11 @@ async function runEconomy(){
   hullProduced=game.colonies;
   events.push({title:"Hull production",body:"Each Full Replicator Colony produces one Hull, including the Homeworld.",detail:hullProduced+" Hull Point(s) added."});
  }
- game.hulls+=hullProduced;
+ const homeFull=game.colonyRecords.some(c=>c.homeworld&&c.stage==="full"&&!c.destroyed);const extraHome=homeFull?((game.rp>=12?1:0)+(game.advantage==="capitol"&&game.turn%2===1?1:0)):0; hullProduced+=extraHome;game.hulls+=hullProduced;if(extraHome)events.push({title:"Homeworld bonus",body:"Additional Homeworld production from research or Empire Advantage.",detail:extraHome+" extra Hull(s)."});
  if(homeTrigger)events[0].detail += " Hull production adjusted because colonies used to place Exploration ships do not also produce a Hull.";
  // 7.12.1r development purchase
  let purchase=null,die=null;
- const phase=game.turn,cpBefore=game.cp;
+ const phase=game.turn,cpBefore=game.cp;if([8,16].includes(phase)&&game.moveTech<7){game.moveTech++;events.push({title:"Free Move technology",body:"Master Rule Book 29.2.1r",detail:"Move "+game.moveTech});}
  if(phase<=3){
   if(game.cp>=8){game.cp-=8;game.hulls+=1;purchase="One extra Hull at the Homeworld (8 CP).";events.push({title:"Economic phase "+phase+" purchase",body:"During Economic Phases 1–3, buy one extra Hull at the Homeworld if sufficient CP is available.",detail:"Purchased 1 Hull for 8 CP."})}
   else events.push({title:"Economic phase "+phase+" purchase",body:"The standard purchase is one extra Hull at the Homeworld for 8 CP.",detail:"Skipped: only "+game.cp+" CP available; insufficient CP."});
@@ -143,25 +138,25 @@ async function runEconomy(){
   if(game.advantage==="fast"&&game.moveTech<=5&&game.cp>=15){
    game.cp-=15;game.moveTech++;purchase="Next Move technology level ("+(game.moveTech)+") for 15 CP.";branchDone=true;
    events.push({title:"Fast Replicators advantage",body:"Move technology is 5 or lower: buy the next Move technology level.",detail:"Move "+game.moveTech+" purchased for 15 CP."});
-  }else if(game.advantage==="research"&&game.cp>=25){
-   game.cp-=25;game.rp++;purchase="One RP for 25 CP.";branchDone=true;
+  }else if(game.advantage==="research"&&game.cp>=25&&game.rp+game.pendingRP<15&&game.rpPurchases<5){
+   game.cp-=25;game.rp++;game.rpPurchases++;purchase="One RP for 25 CP.";branchDone=true;
    events.push({title:"Advanced Research Replicators advantage",body:"Buy one RP for 25 CP.",detail:"1 RP purchased for 25 CP."});
   }else if(game.advantage==="capitol"&&game.cp>=8){
    game.cp-=8;game.hulls++;purchase="One extra Hull at the Homeworld for 8 CP.";branchDone=true;
    events.push({title:"Replicator Capitol advantage",body:"Buy one extra Hull at the Homeworld.",detail:"1 Hull purchased for 8 CP."});
   }
-  if(!branchDone&&game.cp>=8){
+  if(!branchDone&&game.cp>=8&&(["none","green","gunnery"].includes(game.advantage)||(game.advantage==="fast"&&game.moveTech>5))){
    die=rollDie(10,"Economic development purchase (7.12.1R)");events.push({title:"Development purchase die roll",body:"No applicable Empire Advantage purchase was made. Roll 1d10 because at least 8 CP are available.",detail:"Die roll: "+die+"."});
    if(die<=4){game.cp-=8;game.hulls++;purchase="One extra Hull at the Homeworld for 8 CP.";events.push({title:"Purchase result: Hull",body:"Roll 1–4: buy one extra Hull and place it at the Homeworld.",detail:"1 Hull purchased for 8 CP."})}
    else if(die<=8){
     const cost=game.advantage==="research"?25:30;
-    if(game.cp>=cost){game.cp-=cost;game.rp++;purchase="One RP for "+cost+" CP.";events.push({title:"Purchase result: Research",body:"Roll 5–8: buy one RP.",detail:"1 RP purchased for "+cost+" CP."})}
+    if(game.cp>=cost&&game.rp+game.pendingRP<15&&game.rpPurchases<5){game.cp-=cost;game.rp++;game.rpPurchases++;purchase="One RP for "+cost+" CP.";events.push({title:"Purchase result: Research",body:"Roll 5–8: buy one RP.",detail:"1 RP purchased for "+cost+" CP."})}
     else if(game.deepExplored&&!game.mineralsRemain&&game.cp>=8){game.cp-=8;game.hulls++;purchase="Fallback Hull at the Homeworld for 8 CP.";events.push({title:"Endgame fallback purchase",body:"Deep Space is fully explored, no Minerals remain, and the required development purchase cannot be made. Buy one Hull instead.",detail:"1 Hull purchased for 8 CP."})}
     else events.push({title:"Purchase result: Research",body:"Roll 5–8 selected an RP purchase, but the Replicators do not have enough CP.",detail:"Required: "+cost+" CP. Available: "+game.cp+" CP. No purchase made; CP retained."});
    }
    else{
     const cost=game.advantage==="fast"?15:20;
-    if(game.cp>=cost){game.cp-=cost;game.moveTech++;purchase="Next Move technology level for "+cost+" CP.";events.push({title:"Purchase result: Move technology",body:"Roll 9–10: buy the next level of Move technology.",detail:"Move "+game.moveTech+" purchased for "+cost+" CP."})}
+    if(game.cp>=cost&&game.moveTech<7){game.cp-=cost;game.moveTech++;purchase="Next Move technology level for "+cost+" CP.";events.push({title:"Purchase result: Move technology",body:"Roll 9–10: buy the next level of Move technology.",detail:"Move "+game.moveTech+" purchased for "+cost+" CP."})}
     else if(game.deepExplored&&!game.mineralsRemain&&game.cp>=8){game.cp-=8;game.hulls++;purchase="Fallback Hull at the Homeworld for 8 CP.";events.push({title:"Endgame fallback purchase",body:"Deep Space is fully explored, no Minerals remain, and the required development purchase cannot be made. Buy one Hull instead.",detail:"1 Hull purchased for 8 CP."})}
     else events.push({title:"Purchase result: Move technology",body:"Roll 9–10 selected a Move technology purchase, but the Replicators do not have enough CP.",detail:"Required: "+cost+" CP. Available: "+game.cp+" CP. No purchase made; CP retained."});
    }
@@ -173,34 +168,35 @@ async function runEconomy(){
    events.push({title:"Development purchase",body:"The selected Empire Advantage purchase is not currently available at this technology level or CP balance.",detail:"No purchase made."});
   }
  }
+ if(!purchase&&game.deepExplored&&!game.mineralsRemain&&game.cp>=8){game.cp-=8;game.hulls++;events.push({title:"Fallback purchase",body:"Deep Space explored; no minerals remain; required purchase unavailable.",detail:"+1 Hull at Homeworld; −8 CP"});}
  events.push({title:"Fleet register check",body:game.homeExplored&&game.fleets.length===0?"Home System is explored, but no Fleet has been recorded. Check the Ship/Hull Movement flowchart and create the First Fleet during the Movement phase when the required ship position is met.":"Fleet formation and movement are resolved in the Movement phase, not by the Economic Phase.",detail:game.fleets.length+" Fleet(s) currently recorded."});
  events.push({title:"Economic phase complete",body:"All economic decisions and changes have been saved.",detail:"CP: "+cpBefore+" before purchases; "+game.cp+" remaining. Hulls: "+game.hulls+". RPs: "+game.rp+". Move: "+game.moveTech+"."});
  if(homeTrigger&&game.colonies<3)events.push({title:"Board placement check required",body:"Fewer than three Full Replicator Colonies are recorded. The rules call for placing one Exploration ship at each of the three Full Colonies closest to unexplored Deep Space.",detail:"Confirm the actual number and location of Full Colonies on the physical board before completing this step."});
  pending={turn:game.turn,events,die,purchase,cpBefore,cpAfter:game.cp,hulls:game.hulls,rp:game.rp,moveTech:game.moveTech,explorers:game.explorationShips};
- game.economicDoneTurn=game.turn;save();showReview();
+ game.economicDoneTurn=game.turn;game.economyReview=pending;save();showReview();
 }
 function showReview(){
  const e=pending.events;
- $("economyReview").innerHTML=`<div class="review-total"><div><small>TURN ${pending.turn} ECONOMIC PHASE</small><br><b>CP remaining</b></div><strong>${pending.cpAfter}</strong></div>`+
+ $("economyReview").innerHTML=`<div class="review-total"><div><small>ROUND ${pending.turn} ECONOMIC PHASE</small><br><b>CP remaining</b></div><strong>${pending.cpAfter}</strong></div>`+
  e.map((x,i)=>`<div class="review-step"><b>${i+1}. ${escapeHtml(x.title)}</b><p>${escapeHtml(x.body)}</p><div class="detail">${escapeHtml(x.detail)}</div></div>`).join("")+
  `<p class="muted">Dice rolls are generated and saved automatically. Review the physical-board instructions before advancing.</p>`;
- $("economyActions").innerHTML='<button id="advanceTurn" class="primary">Confirm & advance to Turn '+(game.turn+1)+'</button><button id="closeReview" class="secondary">Close review</button>';
+ $("economyActions").innerHTML='<button id="advanceTurn" class="primary">Confirm & advance to Round '+(game.turn+1)+'</button><button id="closeReview" class="secondary">Close review</button>';
  $("advanceTurn").onclick=advanceTurn;$("closeReview").onclick=()=>$("economyOverlay").classList.add("hidden");
  $("economyOverlay").classList.remove("hidden");
 }
-function showProcessed(){pending=pending||{turn:game.turn,events:[{title:"Already processed",body:"This turn's Economic Phase has already been run.",detail:"No additional purchases or dice rolls will be made."}],cpAfter:game.cp};showReview()}
+function showProcessed(){pending=pending||game.economyReview||{turn:game.turn,events:[{title:"Already processed",body:"This round's Economic Phase has already been run.",detail:"No additional purchases or dice rolls will be made."}],cpAfter:game.cp};showReview()}
 async function advanceTurn(){
  if(!pending||pending.turn!==game.turn||game.economicDoneTurn!==game.turn)return;
- const eligibleGrowth=(game.colonyRecords||[]).some(c=>c.owner==="replicators"&&!c.homeworld&&c.planetPresent&&!c.destroyed&&c.stage!=="full"&&Number(c.formedTurn)<=game.turn);
+ const eligibleGrowth=(game.colonyRecords||[]).some(c=>c.owner==="replicators"&&c.planetPresent&&!c.destroyed&&c.stage!=="full"&&Number(c.formedTurn)<=game.turn);
  if(eligibleGrowth){
-  const growthPreview=(game.colonyRecords||[]).filter(c=>c.owner==="replicators"&&!c.homeworld&&c.planetPresent&&!c.destroyed&&c.stage!=="full"&&Number(c.formedTurn)<=game.turn).map(c=>`${c.name}: ${CE.colonyLabel(c)} → ${{start:"1 Colony","1":"3 Colony","3":"Full"}[c.stage]||"next stage"}`).join("\n");
+  const growthPreview=(game.colonyRecords||[]).filter(c=>c.owner==="replicators"&&c.planetPresent&&!c.destroyed&&c.stage!=="full"&&Number(c.formedTurn)<=game.turn).map(c=>`${c.name}: ${CE.colonyLabel(c)} → ${{start:"1 Colony","1":"3 Colony","3":"Full"}[c.stage]||"next stage"}`).join("\n");
   if(!await appConfirm({title:"Colony Growth",eyebrow:"END OF ECONOMIC PHASE · RULE 29.2.2R",message:"Advance each eligible Replicator Colony by one growth stage. Blockaded Colonies also grow.",details:growthPreview,confirmLabel:"Apply Growth",cancelLabel:"Not Now"}))return;
   const result=CE.growth(game.colonyRecords,game.turn);
   game.colonyRecords=result.colonies;syncColonyCount();
   if(result.events.length)log("Colony growth applied: "+result.events.map(x=>`${x.name} ${x.from} → ${x.to}`).join("; ")+".");
   render();save();
  }
- const old=game.turn;game.turn++;game.economicDoneTurn=old;logEntries.unshift({turn:old,text:"Economic phase completed. Advanced to Turn "+game.turn+".",when:new Date().toLocaleTimeString()});const due=Math.max(0,Number(game.pendingRP)||0);if(due>0){const before=game.rp;game.rp=Math.min(15,game.rp+due);game.pendingRP=0;logEntries.unshift({turn:game.turn,text:`${game.rp-before} pending RP from previous-turn battles applied. RP is now ${game.rp}${before+due>15?" (15 RP maximum; excess discarded)":""}.`,when:new Date().toLocaleTimeString()});}pending=null;$("economyOverlay").classList.add("hidden");render();save();toast("Advanced to Turn "+game.turn)}
+ const old=game.turn;game.turn++;game.economicDoneTurn=old;logEntries.unshift({turn:old,text:"Economic phase completed. Advanced to Round "+game.turn+".",when:new Date().toLocaleTimeString()});const due=Math.max(0,Number(game.pendingRP)||0);if(due>0){const before=game.rp;game.rp=Math.min(15,game.rp+due);game.pendingRP=0;logEntries.unshift({turn:game.turn,text:`${game.rp-before} pending RP from previous-turn battles applied. RP is now ${game.rp}${before+due>15?" (15 RP maximum; excess discarded)":""}.`,when:new Date().toLocaleTimeString()});}pending=null;game.economyReview=null;$("economyOverlay").classList.add("hidden");render();save();toast("Advanced to Round "+game.turn)}
 $("economyFab").onclick=runEconomy;$("closeEconomy").onclick=()=>$("economyOverlay").classList.add("hidden");
 function renderFormationQuestions(){
  const type=$("formationTrigger").value, q=$("formationQuestions");
@@ -324,7 +320,7 @@ function movementDecision(){
    title="Explore the Replicator Home System";summary="Home System exploration has first priority.";
    steps.push($("homeReach").value==="yes"?"Move into the nearest unexplored Home System area reachable this turn, then explore it.":"Move toward the nearest unexplored Home System area, even if other ships are also moving toward it.");
    if($("homeReach").value==="yes"&&$("homeContent").value==="mineral")steps.push("Remove the Mineral and add its printed value ("+(+$('homeMineralValue').value||0)+" CP) to the Replicator Production Sheet. Record the CP in the app.");
-   if($("homeReach").value==="yes"&&$("homeContent").value==="planet")steps.push("Immediately colonize the planet. Expend exactly 1 Hull Point; if no 1-Hull ship is available, convert a larger ship back to Hulls first.");
+   if($("homeReach").value==="yes"&&$("homeContent").value==="planet")steps.push("If this is an ordinary ship, immediately colonize the planet. If the Flagship discovered it, send the nearest ordinary ship. Expend exactly 1 Hull Point; if no 1-Hull ship is available, convert a larger ship back to Hulls first.");
    if($("homeTie").value!=="none")steps.push("Apply the 7.6R tie-break: prefer the area with an unescorted non-combat ship and/or an Asteroid or Nebula.");
    if($("homeFinalTie").value==="yes"){const die=rollDie(10,"Home System movement tie-break (7.6R / 7.3.8R)");steps.push("Options remain equally viable after the printed tie-breaks. Roll 1d10: "+die+". Use the result to select the move randomly.");}
    why="Rule 7.6.1R: while the Home System is not fully explored, ships first enter the nearest unexplored area they can reach this turn; otherwise they move toward the nearest unexplored area. General tie-breaks are in 7.6R.";
@@ -396,8 +392,8 @@ function movementDecision(){
  if(m==="fleet"&&$("fleetSelfPreserve").value==="yes")result.insertAdjacentHTML("beforeend",'<p class="caution">Self-Preservation input indicates a threat. Confirm the actual movement range and enemy attack reach on the physical board.</p>');
  if(m==="home"&&$("homeReach").value==="yes"&&$("homeContent").value==="mineral")result.insertAdjacentHTML("beforeend",'<button id="recordHomeMineral" class="secondary small">Record Mineral CP</button>');
  if(m==="home"&&$("homeReach").value==="yes"&&$("homeContent").value==="planet")result.insertAdjacentHTML("beforeend",'<button id="confirmHomeColonize" class="secondary small">Confirm colonization (−1 Hull)</button>');
- if($("recordHomeMineral"))$("recordHomeMineral").onclick=()=>{const v=+$('homeMineralValue').value;if(v>0){game.cp+=v;log("Home System Mineral recovered: +"+v+" CP.");render();save();toast("Mineral CP recorded.");}else toast("Enter the Mineral's printed CP value first.");};
- if($("confirmHomeColonize"))$("confirmHomeColonize").onclick=()=>{if(game.hulls>0){game.hulls--;log("Home System planet colonized. −1 available Hull Point.");}else{log("Home System planet colonized. Player confirmed a larger ship was converted to provide the required 1 Hull Point.");}render();save();toast("Colonization recorded.");};
+ if($("recordHomeMineral"))$("recordHomeMineral").onclick=()=>{const v=+$('homeMineralValue').value;if(v>0&&!$("recordHomeMineral").disabled){game.cp+=v;log("Home System Mineral recovered: +"+v+" CP.");render();save();$("recordHomeMineral").disabled=true;toast("Mineral CP recorded.");}else toast("Enter the Mineral's printed CP value first.");};
+ if($("confirmHomeColonize"))$("confirmHomeColonize").onclick=()=>{const before=game.colonyRecords.length;addReplicatorColony();if(game.colonyRecords.length>before)$("confirmHomeColonize").disabled=true;};
  
  log("Movement order generated: "+title+".");save();
 }
@@ -500,7 +496,7 @@ if(movementButton) movementButton.onclick=()=>{try{if(!game){toast("Start or res
 function readSavedCampaign(){try{const raw=localStorage.getItem(KEY);if(!raw)return null;const d=JSON.parse(raw);return d&&d.game?d:null;}catch(e){console.error("Could not read saved Replicator campaign",e);return null;}}
 function updateStartupScreen(){
  const saved=readSavedCampaign(),info=$("savedCampaignInfo"),resume=$("resumeGame");
- if(saved){const g=saved.game;const date=saved.savedAt?new Date(saved.savedAt).toLocaleString():"Date unavailable";info.innerHTML=`<b>Saved campaign available</b><p>Turn ${Number(g.turn)||1} · ${escapeHtml(String(g.difficulty||"Normal").toUpperCase())} · Last saved: ${escapeHtml(date)}</p>`;resume.disabled=false;}
+ if(saved){const g=saved.game;const date=saved.savedAt?new Date(saved.savedAt).toLocaleString():"Date unavailable";info.innerHTML=`<b>Saved campaign available</b><p>Round ${Number(g.turn)||1} · ${escapeHtml(String(g.difficulty||"Normal").toUpperCase())} · Last saved: ${escapeHtml(date)}</p>`;resume.disabled=false;}
  else{info.innerHTML="<b>No saved campaign found</b><p>Start a new campaign to begin playing.</p>";resume.disabled=true;}
 }
 function restore(){try{const d=readSavedCampaign();if(!d||!d.game){toast("No saved campaign is available.");updateStartupScreen();return false;}game=d.game;game.firstFleetFormed=game.firstFleetFormed??(game.fleets||[]).length>0;game.missions=game.missions||[];game.colonyRecords=CE.normalize(game.colonyRecords,game.colonies||1);game.colonies=CE.fullReplicatorCount(game.colonyRecords);game.lastBombardment=game.lastBombardment||null;game.bombardmentHistory=game.bombardmentHistory||[];game.gameOver=!!game.gameOver;game.gameResult=game.gameResult||null;logEntries=d.logEntries||[];diceLog=d.diceLog||[];$("startupScreen").classList.add("hidden");$("setupScreen").classList.add("hidden");$("gameScreen").classList.remove("hidden");$("economyFab").classList.remove("hidden");renderMovementQuestions();render();renderDiceLog();$("logCount").textContent=String(logEntries.length+diceLog.length);switchView("commandView");return true;}catch(e){console.error("Could not restore saved Replicator campaign",e);toast("Saved campaign could not be loaded.");return false;}}
@@ -531,11 +527,12 @@ function addReplicatorColony(){
   const used=new Set(existing.map(c=>c.name));
   let number=1;while(used.has(`Replicator Colony ${number}`))number++;
   const name=`Replicator Colony ${number}`;
+  if(game.hulls<1){toast("No eligible ordinary Hull remains. Correct the Hull total first.");return;}
   const colony=CE.createColony({name,owner:"replicators",stage:"start",homeworld:false,blockaded:$("colonyBlockaded").value==="yes",formedTurn:game.turn});
-  game.colonyRecords=CE.addColony(game.colonyRecords,colony);
+  game.colonyRecords=CE.addColony(game.colonyRecords,colony);game.hulls--;
   syncColonyCount();
-  log(`${name} recorded at Colony Start${colony.blockaded?" (blockaded)":""}.`);
-  $("colonyBlockaded").value="no";
+  log(`${name} recorded at Colony Start (−1 Hull)${colony.blockaded?" (blockaded)":""}.`);
+  $("colonyBlockaded").value="no";$("colonyBlockaded").dispatchEvent(new Event("change"));
   render();save();toast(`${name} added at Start.`);
  }catch(e){console.error("Could not add Replicator Colony",e);toast(e.message||"Could not add Colony.");}
  finally{button.disabled=false;}

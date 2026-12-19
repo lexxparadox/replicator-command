@@ -7,7 +7,7 @@
 <meta name="description" content="Guided Replicator solo-play assistant for Space Empires 4X">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="stylesheet" href="./styles.css">
-<title>Replicator Command v1.21</title>
+<title>Replicator Command v1.31</title>
 </head>
 <body>
 <header class="topbar">
@@ -27,34 +27,35 @@
 </section>
 
 <section id="setupScreen" class="screen hidden">
- <div class="intro"><div class="eyebrow">NEW CAMPAIGN</div><h2>Configure the<br><em>Replicators.</em></h2><p>Set up the Standard Solitaire scenario. The app manages Replicator state while you move the physical pieces.</p></div>
+ <div class="intro"><div class="eyebrow">NEW CAMPAIGN</div><h2>Configure the<br><em>Replicators.</em></h2><p>Set up the Standard or Large Solitaire scenario. The app manages Replicator state while you move the physical pieces.</p></div>
  <div class="panel">
-  <div class="section-head"><div><div class="eyebrow">SCENARIO</div><h2>Game setup</h2></div><span class="pill">7.13R STANDARD</span></div>
+  <div class="section-head"><div><div class="eyebrow">SCENARIO</div><h2>Game setup</h2></div><span class="pill">STANDARD / LARGE</span></div>
   <button id="backToStartup" class="quiet small" type="button">← Back to startup</button>
   <label class="field">Difficulty<select id="setupDifficulty"><option value="normal">Normal</option><option value="easy">Easy</option><option value="hard">Hard</option><option value="impossible">Impossible</option></select></label>
   <div id="difficultyDescription" class="callout">Normal: no starting adjustments.</div>
-  <label class="field">Replicator Empire Advantage<select id="setupAdvantage"><option value="none">None / not using Empire Advantages</option><option value="fast">Fast Replicators</option><option value="research">Advanced Research Replicators</option><option value="capitol">Replicator Capitol</option></select></label>
-  <label class="field">Starting CP<input value="0 CP" disabled></label>
+  <label class="field">Replicator Empire Advantage<select id="setupAdvantage"><option value="none">None / not using Empire Advantages</option><option value="fast">Fast Replicators</option><option value="research">Advanced Research Replicators</option><option value="capitol">Replicator Capitol</option><option value="green">Green Replicators</option><option value="gunnery">Improved Gunnery</option></select></label>
+  <label class="field">Map size<select id="setupMap"><option value="medium">Medium</option><option value="large">Large</option><option value="small">Small (variant)</option></select></label><label class="field">Alien technology cards<select id="setupAlien"><option value="no">Not used</option><option value="yes">Used (exclude Minesweeper Jammer)</option></select></label><select id="setupInitiative" hidden><option value="replicators">Replicators</option></select>
   <label class="field">Starting Home System state<select id="setupHomeState"><option value="unexplored">Not fully explored</option><option value="explored">Already fully explored</option></select></label>
   <label class="field">Optional Replicator Flagship<select id="setupFlagship"><option value="no">Not used</option><option value="yes">Used</option></select></label>
-  <details class="more-info"><summary>Starting forces and setup notes</summary><div class="details-content"><p>Full Homeworld; six Type 0 ships; Point Defense, Scanners and Minesweepers; Move 2 (Move 3 with Fast Replicators). Difficulty adjustments follow section 7.3.1R. Human-player setup remains on the physical board.</p></div></details>
+  <details class="more-info"><summary>Starting forces and setup notes</summary><div class="details-content"><p>Full Homeworld; six Type 0 ships; Point Defense, Scanners and Minesweepers; Move 2 (Move 3 with Fast Replicators). Difficulty adjustments follow section 7.3.1R. Human: 30 CP Homeworld, four Colony Ships (six on Easy), four Shipyards, three Scouts, one Miner; optional Flagships. Set up standard or large map per sections 7.13r and 7.14r. Use NPA planets and exclude the rules listed in section 7.3.3r.</p></div></details>
   <button id="startGame" class="primary full">Start campaign</button>
  </div>
 </section>
 
 <section id="gameScreen" class="screen hidden">
  <section class="intro compact">
-  <div><div class="eyebrow">STANDARD · <span id="difficultyLabel">NORMAL</span></div><h2 id="gameTitle">TURN 1</h2><p id="turnSubtitle">Movement Phase <span class="phase-arrow">→</span> Economic Phase</p></div>
+  <div><div class="eyebrow"><span id="scenarioLabel">STANDARD</span> · <span id="difficultyLabel">NORMAL</span></div><h2 id="gameTitle">ROUND 1</h2><p id="turnSubtitle">Movement Phase <span class="phase-arrow">→</span> Economic Phase</p></div>
   <div class="status"><span class="pulse"></span><span id="saveStatus">Saved</span></div>
  </section>
 
  <div class="stats">
-  <div class="stat"><span>REPLICATOR CP</span><strong id="cpDisplay">0</strong></div>
-  <div class="stat"><span>HULL POINTS</span><strong id="hullDisplay">6</strong></div>
+  <div class="stat"><span>REPLICATOR CP</span><div class="stat-step"><button type="button" data-adjust="cp:-1" aria-label="Decrease cp">−</button><strong id="cpDisplay">0</strong><button type="button" data-adjust="cp:1" aria-label="Increase cp">+</button></div></div>
+  <div class="stat"><span>LIVE HULL SPACES</span><div class="stat-step"><button type="button" data-adjust="hull:-1" aria-label="Decrease hull">−</button><strong id="hullDisplay">6</strong><button type="button" data-adjust="hull:1" aria-label="Increase hull">+</button></div></div>
   <div class="stat"><span>FLEETS</span><strong id="fleetDisplay">0</strong></div>
-  <div class="stat"><span>RESEARCH</span><strong id="rpDisplay">0</strong><small id="pendingRPDisplay"></small></div>
+  <div class="stat"><span>RESEARCH</span><div class="stat-step"><button type="button" data-adjust="rp:-1" aria-label="Decrease rp">−</button><strong id="rpDisplay">0</strong><button type="button" data-adjust="rp:1" aria-label="Increase rp">+</button></div><small id="pendingRPDisplay"></small></div>
  </div>
 
+ <div id="pendingBar" class="notice-strip hidden"><span id="pendingText"></span><button id="advanceResearch" class="primary small">Apply at next player turn</button></div>
  <nav class="view-tabs" aria-label="Application sections">
   <button class="view-tab active" data-view="commandView">Command</button>
   <button class="view-tab" data-view="logsView">Logs <span id="logCount" class="tab-count">0</span></button>
@@ -66,7 +67,7 @@
    <div class="action-grid">
     <button class="action-card" data-go="movement"><span class="action-icon">↗</span><span><b>Resolve movement</b><small>Ship and Fleet orders</small></span><span class="action-chevron">›</span></button>
     <button class="action-card" data-go="colonies"><span class="action-icon">◎</span><span><b>Colonies</b><small>Colony register and growth</small></span><span class="action-chevron">›</span></button>
-    <button class="action-card" data-go="battle-setup"><span class="action-icon">⚔</span><span><b>Battle setup</b><small>Resolve Replicator Hull conversion</small></span><span class="action-chevron">›</span></button>
+    <button class="action-card" data-go="missions-panel"><span class="action-icon">◆</span><span><b>Missions</b><small>Override normal movement</small></span><span class="action-chevron">›</span></button><button class="action-card" data-go="research-panel"><span class="action-icon">◈</span><span><b>Research & salvage</b><small>Encounter, wreck and CP triggers</small></span><span class="action-chevron">›</span></button><button class="action-card" data-go="battle-guide"><span class="action-icon">✦</span><span><b>Battle</b><small>Quick combat rules and ship values</small></span><span class="action-chevron">›</span></button><button class="action-card" data-go="battle-setup"><span class="action-icon">⚔</span><span><b>Prepare enemy fleet</b><small>Convert Hulls and record losses</small></span><span class="action-chevron">›</span></button>
    </div>
    <div class="instruction-card hidden" id="dashboardInstruction">
     <div class="instruction-top"><span class="eyebrow">REPLICATOR INSTRUCTION</span><span class="instruction-status">ACTION REQUIRED</span></div>
@@ -112,34 +113,42 @@
      <label><input type="checkbox" id="fightersEncountered"> Fighters encountered</label>
     </div>
     <div class="row-actions">
-     <button id="recordMineral" class="secondary" type="button">＋ Record Mineral</button>
+     <label class="field">Mineral CP collected<input type="number" id="mineralCP" min="0" value="0"></label><button id="recordMineral" class="secondary" type="button">＋ Record Mineral</button>
     </div>
    </div>
   </details>
 
   <section id="colonies" class="panel section-panel">
    <div class="section-head"><div><div class="eyebrow">PLANETARY OPERATIONS</div><h2>Colonies</h2></div><span class="pill">29.2R · 29.3R</span></div>
-   <div class="callout"><b>Board-guided colony management</b><p>Record Replicator Colonies here. New Colonies start at Start and the app updates their growth after your confirmation; you manage the physical board and all combat.</p></div>
+   <div class="callout"><b>Board-guided colony management</b><p>Record Replicator Colonies here. Colonisation consumes one ordinary Hull even if the ship must first be split. The app tracks growth and depletion.</p></div>
    <div class="section-head"><div><h3 class="mission-subhead">Colony register</h3><small class="muted">Full Replicator colonies: <strong id="trackedFullColonies">1</strong></small></div></div>
    <div id="colonyRegister" class="fleet-list"></div>
    <details class="more-info"><summary>Add or update a Colony</summary><div class="details-content">
     <p class="muted">New colonies are Replicator Colonies and always begin on the Start side. Growth is applied automatically at the end of the Economic Phase.</p>
     <label class="field">Blockaded?<select id="colonyBlockaded"><option value="no">No</option><option value="yes">Yes</option></select></label>
-    <button id="addColonyRecord" class="primary full" type="button">Add Replicator Colony (Start)</button>
+    <button id="addColonyRecord" class="primary full" type="button">Colonise planet · −1 Hull</button>
    </div></details>
   </section>
 
   <section id="movement" class="panel section-panel">
    <div class="section-head"><div><div class="eyebrow">MOVEMENT ASSISTANT</div><h2>Resolve movement</h2></div><span class="pill">7.6R–7.9R</span></div>
    <label class="field">Movement situation<select id="moveMode"><option value="home">Home System exploration</option><option value="fleet">Fleet movement (priorities 1–5)</option><option value="explore">Exploration ship</option><option value="rally">Non-Fleet ships / Hulls joining a Fleet</option><option value="missions">Mission assignment (7.9R)</option></select></label>
-   <div class="movement-order-note"><b>Movement procedure</b><span>1. Exploration ships → 2. Form additional Fleets → 3. Move Fleets → 4. Move non-Fleet ships/Hulls</span><small>The app does not track the three player-order movement rounds.</small></div><div id="moveQuestions" class="question-box"></div>
+   <div class="movement-order-note"><b>Movement procedure</b><span>1. Exploration ships → 2. Form additional Fleets → 3. Move Fleets → 4. Move non-Fleet ships/Hulls</span><small>The app does not track the three player turns.</small></div><div id="hexGuide"></div><details class="more-info"><summary>Compare local fleet strengths</summary><div class="details-content" id="fleetCompare"></div></details><div id="moveQuestions" class="question-box"></div>
    <button id="movementDecision" class="primary full">Generate movement order</button>
    <div id="movementResult" class="result instruction-card hidden"></div>
   </section>
 
   <section id="battle-setup" class="panel section-panel">
    <div class="section-head"><div><div class="eyebrow">BATTLE SETUP</div><h2>Resolve Hull conversion</h2></div><span class="pill">7.11.1R</span></div>
-   <div class="callout"><b>Player-managed combat</b><p>Resolve the physical battle yourself. Use this setup only to determine which Replicator Hulls convert into specialist ships before combat. The app records the required die rolls.</p></div>
+   <p class="muted">Enter the local force from the physical board. The campaign hull total does not change when hulls become ships.</p>
+   <label class="field">Unrevealed hulls in this hex<input id="newBattleHulls" type="number" min="0" value="0"></label>
+   <details class="more-info"><summary>Face-up Replicator ships already here</summary><div id="existingRoster" class="details-content roster-grid"></div></details>
+   <div id="battleConditions" class="toggle-grid"></div>
+   <div id="battleNumbers" class="grid two"></div>
+   <button id="prepareFleet" class="primary full">Generate exact fleet</button>
+   <div id="newBattleResult"></div>
+   <div id="battleOutcome"></div>
+   <div hidden>   <div class="callout"><b>Player-managed combat</b><p>Resolve the physical battle yourself. Use this setup only to determine which Replicator Hulls convert into specialist ships before combat. The app records the required die rolls.</p></div>
    <div class="grid two">
     <label class="field">Unrevealed Hull Points in battle<input id="battleHulls" type="number" min="0" value="0"></label>
     <label class="field">Hull Points in the Replicator Fleet (faceup ships + unrevealed Hulls)<input id="battleRepHull" type="number" min="0" value="0"></label>
@@ -163,19 +172,29 @@
     <button id="combatDecision" class="primary full">Resolve Hull conversion</button>
    </div>
    <div id="combatResult" class="result instruction-card hidden"></div>
+</div>
   </section>
+  <section id="research-panel" class="panel section-panel">
+  <h2>Research & salvage</h2><p class="muted">Select newly observed enemies or technologies after an actual encounter. Previously earned boxes cannot award RP twice.</p>
+  <div id="researchControls"></div>
+  <div class="row-actions"><button id="wreckFound" class="secondary">Space wreck +1 RP</button><button id="npaBattle" class="secondary">NPA combat</button><button id="alienCard" class="secondary">Alien technology +10 CP</button></div>
+  <div id="rpLedger"></div><button id="activateResearch" class="primary full">Start next player turn · activate earned RP</button>
+  <p id="researchProgress" class="muted"></p>
+  </section>
+  <section id="missions-panel" class="panel section-panel"><h2>Special missions</h2><div id="missionQuick"></div><button id="missionReview" class="primary full">Check missions</button><div id="missionQuickResult"></div></section>
+  <section id="battle-guide" class="panel section-panel"><h2>Battle reference</h2><div id="battleGuideContent"></div></section>
  </div>
 
  <section id="logsView" class="app-view hidden">
   <div class="panel"><div class="section-head"><div><div class="eyebrow">CAMPAIGN HISTORY</div><h2>Event log</h2></div></div><div id="eventLog" class="fleet-list"><p class="muted">No events recorded yet.</p></div></div>
-  <div class="panel"><div class="section-head"><div><div class="eyebrow">RANDOMNESS AUDIT</div><h2>Dice-roll history</h2></div><button id="exportDiceLog" class="secondary small">Export CSV</button></div><div id="diceLog" class="dice-log"><p class="muted">No dice have been rolled.</p></div></div>
+
  </section>
 </section>
 </main>
 
-<button id="economyFab" class="economy-fab hidden"><span>◈</span><b>ECONOMY</b><small>End turn</small></button>
+<button id="economyFab" class="economy-fab hidden"><span>◈</span><b>ECONOMY</b><small>End round</small></button>
 <div id="economyOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="economyTitle">
- <div class="modal"><div class="modal-head"><div><div class="eyebrow">TURN CONTROLLER</div><h2 id="economyTitle">Economic phase</h2></div><button id="closeEconomy" class="quiet">✕</button></div><div id="economyReview"></div><div id="economyActions" class="row-actions"></div></div>
+ <div class="modal"><div class="modal-head"><div><div class="eyebrow">ROUND CONTROLLER</div><h2 id="economyTitle">Economic phase</h2></div><button id="closeEconomy" class="quiet">✕</button></div><div id="economyReview"></div><div id="economyActions" class="row-actions"></div></div>
 </div>
 <div id="confirmOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
  <section class="modal confirm-modal">
@@ -187,7 +206,7 @@
 </div>
 <div id="toast" class="toast hidden"></div>
 <footer>FAN-MADE SOLO-PLAY AID · NOT AN OFFICIAL GMT GAMES PRODUCT</footer>
-<div hidden aria-hidden="true" id="legacyCompatibility"><textarea id="attackTargets"></textarea>
+<div hidden aria-hidden="true" id="legacyCompatibility"><button id="exportDiceLog"></button><div id="diceLog"></div><textarea id="attackTargets"></textarea>
 <select id="attackShipType"></select>
 <button id="attackDecision" type="button"></button>
 <div id="attackResult"></div>
@@ -263,7 +282,9 @@
 <div id="colonizeResult"></div></div>
 <script src="./combat-engine.js"></script>
 <script src="./colony-engine.js"></script>
+<script src="./solo-engine.js"></script>
 <script src="./app.js"></script>
+<script src="./solo-ui.js"></script>
 
 
 </body>

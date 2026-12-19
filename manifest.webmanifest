@@ -1,9 +1,9 @@
 {
-  "name": "Replicator Command v1.2",
+  "name": "Replicator Command v1.31",
   "short_name": "Replicator AI",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0b1220",
   "theme_color": "#101827",
-  "description": "Mobile-first Replicator solo-play assistant for Space Empires 4X, with movement decisions, Hull conversion, Colony tracking and turn management."
+  "description": "Mobile-first Replicator solo-play assistant for Space Empires 4X, with movement decisions, Hull conversion, Colony tracking and round management."
 }

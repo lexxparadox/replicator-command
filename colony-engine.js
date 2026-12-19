@@ -42,7 +42,7 @@
  function colonyLabel(c){
   if(!c.planetPresent)return "Planet destroyed";
   if(c.destroyed)return "Colony destroyed · planet remains";
-  if(c.owner==="replicators")return c.homeworld?"Homeworld · Full":({start:"Start", "1":"1 Colony", "3":"3 Colony",full:"Full"}[c.stage]||c.stage);
+  if(c.owner==="replicators")return c.homeworld?("Homeworld · "+({start:"Start","1":"1 Colony","3":"3 Colony",full:"Full"}[c.stage]||c.stage)):({start:"Start", "1":"1 Colony", "3":"3 Colony",full:"Full"}[c.stage]||c.stage);
   if(c.homeworld)return `${c.stage} CP Homeworld`;
   return ({start:"Colony Ship / Start", "1":"1 CP", "3":"3 CP", "5":"5 CP"}[c.stage]||`${c.stage} CP`);
  }
@@ -51,7 +51,7 @@
  function growth(records,turn){
   const out=clone(records||[]),events=[];
   for(const c of out){
-   if(c.owner!=="replicators"||c.homeworld||!c.planetPresent||c.destroyed||c.stage==="full")continue;
+   if(c.owner!=="replicators"||!c.planetPresent||c.destroyed||c.stage==="full")continue;
    // A colony created during a Movement/Combat Phase grows at the end of that turn's Economic Phase.
    if(Number(c.formedTurn)>Number(turn))continue;
    const before=c.stage;
